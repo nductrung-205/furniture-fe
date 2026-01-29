@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Mail, Phone, MapPin, Edit2, Save, X, Package, LogOut, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Edit2, Save,Lock, X, Package, LogOut, Clock, CheckCircle, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/api'; // 1. Thêm import api
@@ -12,10 +12,16 @@ const Profile = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState('info');
   const [editedUser, setEditedUser] = useState(user);
-  
+
   // 2. Thêm state lưu đơn hàng
   const [userOrders, setUserOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
 
   // Kiểm tra authentication
   useEffect(() => {
@@ -30,6 +36,12 @@ const Profile = () => {
       fetchUserOrders();
     }
   }, [activeTab, user?.id]);
+
+  useEffect(() => {
+    if (user) {
+      setEditedUser(user);
+    }
+  }, [user]);
 
   const fetchUserOrders = async () => {
     try {
@@ -47,10 +59,59 @@ const Profile = () => {
     }
   };
 
-  const handleSave = () => {
-    login(editedUser);
-    setIsEditing(false);
-    alert("Cập nhật thông tin thành công!");
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+
+    // Kiểm tra mật khẩu khớp nhau ở client trước
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      alert("Mật khẩu mới và xác nhận mật khẩu không khớp!");
+      return;
+    }
+
+    try {
+      const res = await api.post(`/users/${user.id}/change-password`, {
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword
+      });
+
+      if (res.data.success) {
+        alert("Đổi mật khẩu thành công!");
+        setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        setActiveTab('info'); // Chuyển về tab info
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || "Lỗi khi đổi mật khẩu");
+    }
+  };
+
+  const handleSave = async () => {
+    try {
+      // Tạo object data theo đúng cấu trúc UpdateUserRequest
+      const updateData = {
+        fullName: editedUser.fullName,
+        phone: editedUser.phone,
+        address: editedUser.address,
+        // Nếu bạn có ô nhập mật khẩu mới thì gửi vào đây, 
+        // còn hiện tại tab Info của bạn chưa có thì gửi null hoặc xóa đi
+        password: null
+      };
+
+      const res = await api.put(`/users/${user.id}`, updateData);
+
+      if (res.data.success) {
+        // res.data.data lúc này là UserResponse (đã có đủ fullName, phone, address)
+        // Cập nhật vào AuthContext để Header và Profile hiển thị đúng
+        login({ ...user, ...res.data.data });
+
+        setIsEditing(false);
+        alert("Cập nhật thông tin thành công!");
+      }
+    } catch (err) {
+      console.error("Lỗi cập nhật:", err);
+      // Hiển thị lỗi cụ thể từ Validation của Backend
+      const serverMessage = err.response?.data?.message;
+      alert(serverMessage || "Không thể cập nhật thông tin");
+    }
   };
 
   const handleCancel = () => {
@@ -118,6 +179,12 @@ const Profile = () => {
                   </button>
                 </>
               )}
+              <button
+                onClick={() => setActiveTab('security')}
+                className={`flex items-center gap-2 px-8 py-4 font-bold transition-all ${activeTab === 'security' ? 'text-blue-600 bg-white border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+              >
+                <Lock size={18} /> Đổi mật khẩu
+              </button>
               <button onClick={handleLogoutClick} className="flex items-center gap-2 px-6 py-2.5 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-all font-semibold">
                 <LogOut size={18} /> Đăng xuất
               </button>
@@ -174,6 +241,47 @@ const Profile = () => {
                   )}
                 </div>
               </div>
+            )}
+
+            {activeTab === 'security' && (
+              <form onSubmit={handleChangePassword} className="max-w-md space-y-6">
+                <div className="space-y-2">
+                  <label className="text-sm font-bold text-gray-500 uppercase">Mật khẩu hiện tại</label>
+                  <input
+                    type="password"
+                    required
+                    value={passwordData.currentPassword}
+                    onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-bold text-gray-500 uppercase">Mật khẩu mới</label>
+                  <input
+                    type="password"
+                    required
+                    value={passwordData.newPassword}
+                    onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-bold text-gray-500 uppercase">Xác nhận mật khẩu mới</label>
+                  <input
+                    type="password"
+                    required
+                    value={passwordData.confirmPassword}
+                    onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+
+                <button type="submit" className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition-all">
+                  Cập nhật mật khẩu
+                </button>
+              </form>
             )}
 
             {activeTab === 'orders' && (

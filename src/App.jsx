@@ -25,6 +25,8 @@ import AdminCategory from './admin/AdminCategory';
 import AdminReview from './admin/AdminReview';
 import AdminRevenue from './admin/AdminRevenue';
 import PaymentReturn from './pages/PaymentReturn';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 function App() {
   return (
@@ -42,6 +44,8 @@ function App() {
             <Route path="/orders" element={<MyOrders />} />
             <Route path="/orders/:id" element={<OrderDetail />} />
             <Route path="/payment-return" element={<PaymentReturn />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
             <Route path="/admin" element={<AdminLogin />} />
             <Route
